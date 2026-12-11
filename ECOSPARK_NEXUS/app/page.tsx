@@ -1234,28 +1234,44 @@ export default function Home() {
                 <article className="panel activity-panel">
                   <div className="panel-heading">
                     <div>
-                      <h2>Workspace pulse</h2>
-                      <p>Current local data status</p>
+                      <h2>Supplies &amp; Gear status</h2>
+                      <p>{availableGearCount} Available · {inUseGearCount} In Use</p>
                     </div>
-                    <Activity size={17} />
+                    <Wrench size={17} />
                   </div>
-                  {Object.entries(data)
-                    .filter(([, v]) => v.length)
-                    .slice(0, 6)
-                    .map(([k, v]) => (
-                      <div className="activity-item" key={k}>
-                        <div className="activity-icon green">
-                          <Check size={16} />
-                        </div>
-                        <div>
-                          <b>{k}</b>
-                          <p>{v.length} saved record(s)</p>
-                          <small>Stored in this browser</small>
-                        </div>
-                      </div>
-                    ))}
-                  <button className="text-link" onClick={() => setSection("Reports")}>
-                    Open reports <ArrowUpRight size={14} />
+                  <div className="pulse-gear-list">
+                    {gearItems.length === 0 ? (
+                      <div className="empty-state">No supplies or gear recorded yet.</div>
+                    ) : (
+                      gearItems.map((item) => {
+                        const availability = getGearAvailability(item);
+                        const isAvailable = availability === "Available";
+                        return (
+                          <div className="activity-item pulse-gear-item" key={item.id}>
+                            <div className={`activity-icon ${isAvailable ? "green" : "orange"}`}>
+                              {isAvailable ? <Check size={16} /> : <Wrench size={15} />}
+                            </div>
+                            <div className="pulse-gear-info">
+                              <b>{item.name}</b>
+                              <p>{item.detail}</p>
+                              <small>Qty: {item.amount}</small>
+                            </div>
+                            <button
+                              type="button"
+                              className={`gear-status-badge pulse-gear-badge ${isAvailable ? "available" : "in-use"}`}
+                              onClick={() => toggleGearAvailability(item)}
+                              title="Click to toggle Available / In Use"
+                            >
+                              <i />
+                              {availability}
+                            </button>
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+                  <button className="text-link" onClick={() => setSection("Supplies & Gear")}>
+                    Open Supplies &amp; Gear <ArrowUpRight size={14} />
                   </button>
                 </article>
               </div>

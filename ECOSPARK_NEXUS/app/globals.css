@@ -3608,6 +3608,42 @@ tbody tr:last-child td {
   height: 36px;
 }
 
+.pulse-gear-list {
+  margin-top: 12px;
+  max-height: 248px;
+  overflow-y: auto;
+  padding-right: 4px;
+  scrollbar-width: thin;
+}
+
+.pulse-gear-item {
+  align-items: center;
+}
+
+.pulse-gear-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.pulse-gear-info b,
+.pulse-gear-info p {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pulse-gear-badge {
+  border: 0;
+  flex-shrink: 0;
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+
+.pulse-gear-badge:hover {
+  transform: translateY(-1px);
+  filter: brightness(0.96);
+}
+
 @media (max-width: 1050px) {
   .gear-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
