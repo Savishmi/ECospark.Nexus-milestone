@@ -6,7 +6,7 @@ import {
   ChevronDown, CircleHelp, CreditCard, Download, Eye, EyeOff, FileText, Filter, FolderKanban, Globe2,
   Home as HomeIcon, Info, KeyRound, Languages, LayoutDashboard, LogIn, LogOut, Mail, MapPin, Menu, Moon, Package, Phone,
   Plus, RefreshCw, Search, Send, Settings, ShieldCheck, Sparkles, Sun, Trash2, UserPlus, Users,
-  Wallet, X
+  Wallet, Wrench, X
 } from "lucide-react";
 import {
   Area, AreaChart, Bar, BarChart as ReBarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis
@@ -20,6 +20,7 @@ type Section =
   | "Finance"
   | "Projects"
   | "Inventory"
+  | "Supplies & Gear"
   | "Customers"
   | "AI Intelligence"
   | "Analytics"
@@ -43,6 +44,7 @@ const nav = [
   { label: "Finance" as Section, icon: Wallet, group: "MANAGEMENT" },
   { label: "Projects" as Section, icon: FolderKanban, group: "MANAGEMENT" },
   { label: "Inventory" as Section, icon: Package, group: "MANAGEMENT" },
+  { label: "Supplies & Gear" as Section, icon: Wrench, group: "MANAGEMENT", subItem: true },
   { label: "Customers" as Section, icon: Building2, group: "MANAGEMENT" },
   { label: "AI Intelligence" as Section, icon: Sparkles, group: "INTELLIGENCE" },
   { label: "Analytics" as Section, icon: Activity, group: "INTELLIGENCE" },
@@ -57,6 +59,7 @@ const featureGroups: Record<Section, string[]> = {
   Finance: ["Income records", "Expense records", "Budget planning", "Invoice register", "Payment tracking", "Financial reports", "Profit and loss report", "Cash-flow overview", "Tax record register", "Transaction history", "Recurring expenses", "Budget alerts", "Financial forecasting"],
   Projects: ["Project creation", "Project assignments", "Deadline tracking", "Task management", "Task priorities", "Progress tracking", "Kanban workflow", "Project timeline", "Team collaboration notes", "Project documents register", "Project budgets", "Project performance analytics", "Deadline reminders"],
   Inventory: ["Product registration", "Product categories", "Stock level tracking", "Low-stock alerts", "Stock movement history", "Supplier register", "Purchase orders", "QR label reference", "QR scan entry", "Inventory valuation", "Warehouse register", "Stock adjustments"],
+  "Supplies & Gear": ["Visual equipment directory", "Real-time availability status", "Available vs In Use tracking", "Equipment search & filtering", "One-click check-out & return", "Lab store location view"],
   Customers: ["Customer registration", "Customer profiles", "Contact management", "Lead management", "Sales pipeline", "Interaction history", "Customer segmentation", "Customer feedback", "Customer analytics", "Follow-up reminders"],
   "AI Intelligence": ["Business assistant", "Natural-language workspace search", "Executive summaries", "Report drafting", "Sales trend insights", "Anomaly review", "Demand forecast notes", "Project risk review", "Business recommendations", "Notification suggestions"],
   Analytics: ["Interactive performance charts", "Monthly comparisons", "Annual comparisons", "Department analytics", "Financial forecast view", "Workforce productivity", "Inventory performance", "Customer growth"],
@@ -71,6 +74,7 @@ const descriptions: Record<Section, string> = {
   Finance: "Financial operations and performance",
   Projects: "Plan, coordinate and deliver work",
   Inventory: "Products, stock and supply operations",
+  "Supplies & Gear": "Quickly see available lab equipment, search gear, and check In Use status",
   Customers: "Customer relationships and sales pipeline",
   "AI Intelligence": "Decision support using the data in this demo workspace",
   Analytics: "Understand performance across your organization",
@@ -97,9 +101,12 @@ const seed: Record<string, Item[]> = {
     { id: "f3", name: "Office supplies", detail: "Expense · Operations", status: "Pending", amount: 18500, created: "2026-12-06", category: "Expense" }
   ],
   Inventory: [
-    { id: "i1", name: "Laptop workstation", detail: "IT equipment · Main store", status: "In stock", amount: 18, created: "2026-12-01", category: "Electronics" },
-    { id: "i2", name: "A4 paper boxes", detail: "Office supplies · Main store", status: "Low stock", amount: 4, created: "2026-12-02", category: "Supplies" },
-    { id: "i3", name: "Lab sensor kit", detail: "Research · Lab store", status: "In stock", amount: 12, created: "2026-12-03", category: "Research" }
+    { id: "i1", name: "Lab sensor kit", detail: "Research · Lab store", status: "Available", amount: 12, created: "2026-12-03", category: "Research" },
+    { id: "i2", name: "Digital Microscope", detail: "Optical Lab · Bench 02", status: "In Use", amount: 3, created: "2026-12-04", category: "Lab Gear" },
+    { id: "i3", name: "Laptop workstation", detail: "IT equipment · Main store", status: "Available", amount: 18, created: "2026-12-01", category: "Electronics" },
+    { id: "i4", name: "Centrifuge Unit", detail: "Bio Lab · Room 104", status: "In Use", amount: 2, created: "2026-12-05", category: "Lab Gear" },
+    { id: "i5", name: "Oscilloscope Pro", detail: "Electronics Lab · Rack A", status: "Available", amount: 5, created: "2026-12-06", category: "Electronics" },
+    { id: "i6", name: "A4 paper boxes", detail: "Office supplies · Main store", status: "Low stock", amount: 4, created: "2026-12-02", category: "Supplies" }
   ],
   Customers: [
     { id: "c1", name: "Bluewave Solutions", detail: "hello@bluewave.example · Colombo", status: "Lead", amount: 0, created: "2026-12-04", category: "Technology" },
@@ -182,6 +189,7 @@ export default function Home() {
   const [status, setStatus] = useState("Active");
   const [amount, setAmount] = useState("0");
   const [filter, setFilter] = useState("All");
+  const [gearFilter, setGearFilter] = useState<"All" | "Available" | "In Use">("All");
   const [assistantQuestion, setAssistantQuestion] = useState("");
   const [assistantAnswer, setAssistantAnswer] = useState("");
 
@@ -205,12 +213,30 @@ export default function Home() {
     document.documentElement.classList.toggle("dark", dark);
   }, [dark]);
 
-  const current = data[section] || [];
+  const current = section === "Supplies & Gear" ? data.Inventory || [] : data[section] || [];
   const visible = current.filter(
     (x) =>
       `${x.name} ${x.detail} ${x.category} ${x.status}`.toLowerCase().includes(query.toLowerCase()) &&
       (filter === "All" || x.status === filter)
   );
+  const gearItems = data.Inventory || [];
+  const getGearAvailability = (item: Item): "Available" | "In Use" => {
+    const s = item.status.toLowerCase();
+    if (s === "in use" || item.amount <= 0) return "In Use";
+    return "Available";
+  };
+  const visibleGear = gearItems.filter((item) => {
+    const matchesSearch = `${item.name} ${item.detail} ${item.category} ${item.status}`
+      .toLowerCase()
+      .includes(query.toLowerCase());
+    const availability = getGearAvailability(item);
+    return matchesSearch && (gearFilter === "All" || availability === gearFilter);
+  });
+  const availableGearCount = gearItems.filter((item) => getGearAvailability(item) === "Available").length;
+  const inUseGearCount = gearItems.filter((item) => getGearAvailability(item) === "In Use").length;
+  const lowStockGearCount = gearItems.filter(
+    (item) => item.status.toLowerCase().includes("low") || (item.amount > 0 && item.amount <= 5)
+  ).length;
   const totalFeatures = Object.values(featureGroups).flat().length;
   const allRecords = Object.values(data).flat();
   const income = data.Finance?.filter((x) => x.category === "Income").reduce((s, x) => s + x.amount, 0) || 185000;
@@ -321,6 +347,7 @@ export default function Home() {
       notify("Please enter a name for this record.");
       return;
     }
+    const targetModule = section === "Supplies & Gear" ? "Inventory" : section;
     const item: Item = {
       id: crypto.randomUUID(),
       name: name.trim(),
@@ -328,27 +355,45 @@ export default function Home() {
       status,
       amount: Number(amount) || 0,
       created: new Date().toISOString().slice(0, 10),
-      category: category || section
+      category: category || targetModule
     };
-    setData((p) => ({ ...p, [section]: [item, ...(p[section] || [])] }));
+    setData((p) => ({ ...p, [targetModule]: [item, ...(p[targetModule] || [])] }));
     setName("");
     setDetail("");
     setCategory("");
     setAmount("0");
     setModal(false);
-    notify(`${section} record created and saved in this browser.`);
+    notify(`${targetModule} record created and saved in this browser.`);
   }
 
   function remove(id: string) {
-    setData((p) => ({ ...p, [section]: (p[section] || []).filter((x) => x.id !== id) }));
+    const targetModule = section === "Supplies & Gear" ? "Inventory" : section;
+    setData((p) => ({ ...p, [targetModule]: (p[targetModule] || []).filter((x) => x.id !== id) }));
     notify("Record deleted from this browser workspace.");
   }
 
   function changeStatus(id: string) {
+    const targetModule = section === "Supplies & Gear" ? "Inventory" : section;
     setData((p) => ({
       ...p,
-      [section]: (p[section] || []).map((x) => (x.id === id ? { ...x, status: x.status === "Completed" ? "Active" : "Completed" } : x))
+      [targetModule]: (p[targetModule] || []).map((x) => {
+        if (x.id !== id) return x;
+        if (targetModule === "Inventory") {
+          const next = getGearAvailability(x) === "In Use" ? "Available" : "In Use";
+          return { ...x, status: next };
+        }
+        return { ...x, status: x.status === "Completed" ? "Active" : "Completed" };
+      })
     }));
+  }
+
+  function toggleGearAvailability(item: Item) {
+    const nextStatus = getGearAvailability(item) === "In Use" ? "Available" : "In Use";
+    setData((p) => ({
+      ...p,
+      Inventory: (p.Inventory || []).map((x) => (x.id === item.id ? { ...x, status: nextStatus } : x))
+    }));
+    notify(`${item.name} is now marked as ${nextStatus}.`);
   }
 
   function exportCsv(rows = allRecords, filename = "ecospark-workspace.csv") {
@@ -962,11 +1007,17 @@ export default function Home() {
                   return (
                     <button
                       key={n.label}
-                      className={section === n.label ? "nav-item active" : "nav-item"}
+                      className={`${section === n.label ? "nav-item active" : "nav-item"}${"subItem" in n && n.subItem ? " sub-item" : ""}`}
                       onClick={() => {
                         setSection(n.label);
                         setQuery("");
                         setFilter("All");
+                        setGearFilter("All");
+                        if (n.label === "Supplies & Gear" || n.label === "Inventory") {
+                          setStatus("Available");
+                        } else {
+                          setStatus("Active");
+                        }
                         setMobileSidebar(false);
                       }}
                       title={n.label}
@@ -1447,6 +1498,124 @@ export default function Home() {
               </div>
               <FeatureGrid section={section} />
             </div>
+          ) : section === "Supplies & Gear" ? (
+            <div className="module-page">
+              <ModuleBanner section={section} />
+
+              <div className="metric-grid">
+                <article className="metric-card">
+                  <div className="metric-top">
+                    <span>Total equipment</span>
+                    <div className="metric-icon green"><Package size={18} /></div>
+                  </div>
+                  <div className="metric-value">{gearItems.length}</div>
+                  <div className="metric-foot"><span>Synced with Inventory</span></div>
+                </article>
+                <article className="metric-card">
+                  <div className="metric-top">
+                    <span>Available now</span>
+                    <div className="metric-icon blue"><CheckCircle2 size={18} /></div>
+                  </div>
+                  <div className="metric-value">{availableGearCount}</div>
+                  <div className="metric-foot"><span className="trend positive">Ready for use</span></div>
+                </article>
+                <article className="metric-card">
+                  <div className="metric-top">
+                    <span>Currently In Use</span>
+                    <div className="metric-icon orange"><Wrench size={18} /></div>
+                  </div>
+                  <div className="metric-value">{inUseGearCount}</div>
+                  <div className="metric-foot"><span className="trend negative">Checked out</span></div>
+                </article>
+                <article className="metric-card">
+                  <div className="metric-top">
+                    <span>Low stock alerts</span>
+                    <div className="metric-icon violet"><Activity size={18} /></div>
+                  </div>
+                  <div className="metric-value">{lowStockGearCount}</div>
+                  <div className="metric-foot"><span>5 or fewer units</span></div>
+                </article>
+              </div>
+
+              <div className="panel gear-toolbar-panel">
+                <div className="gear-toolbar">
+                  <label className="gear-search">
+                    <Search size={16} />
+                    <input
+                      value={query}
+                      onChange={(e) => setQuery(e.target.value)}
+                      placeholder="Search equipment, supplies, or lab location..."
+                    />
+                    {query && (
+                      <button type="button" className="icon-button" onClick={() => setQuery("")} aria-label="Clear search">
+                        <X size={15} />
+                      </button>
+                    )}
+                  </label>
+                  <div className="gear-filter-pills">
+                    {(["All", "Available", "In Use"] as const).map((tab) => (
+                      <button
+                        key={tab}
+                        className={gearFilter === tab ? "gear-pill active" : "gear-pill"}
+                        onClick={() => setGearFilter(tab)}
+                      >
+                        {tab}
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    className="primary-button"
+                    onClick={() => {
+                      setStatus("Available");
+                      setModal(true);
+                    }}
+                  >
+                    <Plus size={16} /> Add gear
+                  </button>
+                </div>
+              </div>
+
+              {visibleGear.length === 0 ? (
+                <div className="panel empty-state">
+                  No matching supplies or gear found. Try clearing your search or add new equipment to Inventory.
+                </div>
+              ) : (
+                <div className="gear-grid">
+                  {visibleGear.map((item) => {
+                    const availability = getGearAvailability(item);
+                    const isAvailable = availability === "Available";
+                    const isLowStock = item.status.toLowerCase().includes("low") || (item.amount > 0 && item.amount <= 5);
+                    return (
+                      <article className={`gear-card ${isAvailable ? "is-available" : "is-in-use"}`} key={item.id}>
+                        <div className="gear-card-top">
+                          <span className="gear-category">{item.category || "Equipment"}</span>
+                          <span className={`gear-status-badge ${isAvailable ? "available" : "in-use"}`}>
+                            <i />
+                            {availability}
+                          </span>
+                        </div>
+                        <h3>{item.name}</h3>
+                        <p>{item.detail}</p>
+                        <div className="gear-meta">
+                          <span>Qty: <b>{item.amount}</b></span>
+                          {isLowStock && <span className="gear-low-tag">Low stock</span>}
+                        </div>
+                        <div className="gear-card-actions">
+                          <button
+                            className={isAvailable ? "secondary-button gear-toggle-btn" : "primary-button gear-toggle-btn"}
+                            onClick={() => toggleGearAvailability(item)}
+                          >
+                            {isAvailable ? "Mark In Use" : "Mark Available"}
+                          </button>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+
+              <FeatureGrid section={section} />
+            </div>
           ) : section === "3D Command Centre" ? (
             <div className="module-page">
               <ModuleBanner section={section} />
@@ -1571,12 +1740,14 @@ export default function Home() {
               <div>
                 <label className="field-label spaced-label">Status</label>
                 <select className="modal-input" value={status} onChange={(e) => setStatus(e.target.value)}>
+                  <option>Available</option>
+                  <option>In Use</option>
+                  <option>Low stock</option>
                   <option>Active</option>
                   <option>In progress</option>
                   <option>On track</option>
                   <option>Pending</option>
                   <option>Review</option>
-                  <option>Low stock</option>
                   <option>Completed</option>
                   <option>Lead</option>
                   <option>Paid</option>
@@ -1694,7 +1865,8 @@ function RecordTable({
                 <span
                   className={`status ${r.status.toLowerCase().includes("pending") ||
                     r.status.toLowerCase().includes("review") ||
-                    r.status.toLowerCase().includes("low")
+                    r.status.toLowerCase().includes("low") ||
+                    r.status.toLowerCase() === "in use"
                     ? "review"
                     : r.status === "Completed"
                       ? "new"
